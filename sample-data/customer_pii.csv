@@ -1,0 +1,5 @@
+customer_id,name,email,phone,city,card_last4
+C001,Ananya Rao,ananya.rao@example.com,+91-98450-11223,Bengaluru,4412
+C002,Rohan Kulkarni,rohan.k@example.com,+91-98801-33445,Hyderabad,8821
+C003,Meera Joshi,meera.joshi@example.com,+91-97400-55667,Mumbai,3190
+C004,Kiran Patel,kiran.patel@example.com,+91-99002-77889,Pune,6054

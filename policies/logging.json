@@ -1,0 +1,6 @@
+{
+  "LoggingEnabled": {
+    "TargetBucket": "corp-audit-logs-lab",
+    "TargetPrefix": "s3-access-logs/"
+  }
+}
