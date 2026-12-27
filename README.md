@@ -39,62 +39,82 @@ cloud-storage-hardening/
     ├── 06-verify-public-access-block.png
     ├── 07-verify-policy-encryption-versioning.png
     └── 08-verify-server-access-logging.png
+```
 
-Lab Walkthrough & Key Commands
-1. Environment Setup (Windows PowerShell)
-PowerShell
+## Lab Walkthrough & Key Commands
+
+### 1. Environment Setup (Windows PowerShell)
+```powershell
 \$env:AWS_ENDPOINT = "http://localhost:4566"
 \$env:AWS_ACCESS_KEY_ID = "test"
 \$env:AWS_SECRET_ACCESS_KEY = "test"
 \$env:AWS_DEFAULT_REGION = "us-east-1"
-2. Misconfiguration & Exposure ("Before")
-Created bucket corp-confidential-data-lab in Floci UI.
+```
 
-Uploaded simulated sensitive files: salaries.csv and customer_pii.csv.
+### 2. Misconfiguration & Exposure ("Before")
+- Created bucket `corp-confidential-data-lab` in Floci UI.
+- Uploaded simulated sensitive files: `salaries.csv` and `customer_pii.csv`.
+- Verified unauthenticated access by visiting:
+  `http://localhost:4566/corp-confidential-data-lab/customer_pii.csv.txt`
+- **Result:** All customer PII rows rendered directly in the browser (`200 OK`) with no authentication.
 
-Verified unauthenticated access by visiting:
-http://localhost:4566/corp-confidential-data-lab/customer_pii.csv.txt
+![Before Public Exposure](screenshots/01-before-exposed.png)
 
-Result: All customer PII rows rendered directly in the browser (200 OK) with no authentication.
+### 3. Hardening & Remediation ("After")
 
-3. Hardening & Remediation ("After")
-Block Public Access:
+- **Block Public Access:**
+  ```powershell
+  aws --endpoint-url \$env:AWS_ENDPOINT s3api put-public-access-block `
+    --bucket corp-confidential-data-lab `
+    --public-access-block-configuration "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
+  ```
+- **Enforce TLS/HTTPS Only (`policies/secure-policy.json`):**
+  ```powershell
+  aws --endpoint-url \$env:AWS_ENDPOINT s3api put-bucket-policy `
+    --bucket corp-confidential-data-lab `
+    --policy file://policies/secure-policy.json
+  ```
+- **Default Encryption (AES-256):**
+  ```powershell
+  aws --endpoint-url \$env:AWS_ENDPOINT s3api put-bucket-encryption `
+    --bucket corp-confidential-data-lab `
+    --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+  ```
+- **Versioning:**
+  ```powershell
+  aws --endpoint-url \$env:AWS_ENDPOINT s3api put-bucket-versioning `
+    --bucket corp-confidential-data-lab `
+    --versioning-configuration Status=Enabled
+  ```
+- **Server Access Logging (`policies/logging.json`):**
+  ```powershell
+  aws --endpoint-url $env:AWS_ENDPOINT s3 mb s3://corp-audit-logs-lab
+  aws --endpoint-url $env:AWS_ENDPOINT s3api put-bucket-logging `
+    --bucket corp-confidential-data-lab `
+    --bucket-logging-status file://policies/logging.json
+  ```
 
-PowerShell
-aws --endpoint-url \$env:AWS_ENDPOINT s3api put-public-access-block `
-  --bucket corp-confidential-data-lab `
-  --public-access-block-configuration "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true"
-Enforce TLS/HTTPS Only (policies/secure-policy.json):
+### 4. Verification
+All five controls were verified using `aws s3api get-*` commands:
+- `get-public-access-block` — All 4 flags set to `true`
+- `get-bucket-policy` — `DenyInsecureTransport` policy attached
+- `get-bucket-encryption` — `AES256` default encryption active
+- `get-bucket-versioning` — `Status: "Enabled"`
+- `get-bucket-logging` — Logging enabled to `corp-audit-logs-lab` (`s3-access-logs/`)
 
-PowerShell
-aws --endpoint-url \$env:AWS_ENDPOINT s3api put-bucket-policy `
-  --bucket corp-confidential-data-lab `
-  --policy file://policies/secure-policy.json
-Default Encryption (AES-256):
+> **Local Emulator Note:** Floci persists and returns all S3 security configurations via the AWS API, while its local HTTP gateway (`http://localhost:4566`) does not enforce bucket policies or Block Public Access on direct browser GET requests. On production AWS S3, the exact same configuration returns `403 Forbidden (AccessDenied)`.
 
-PowerShell
-aws --endpoint-url \$env:AWS_ENDPOINT s3api put-bucket-encryption `
-  --bucket corp-confidential-data-lab `
-  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
-Versioning:
+## Evidence & Screenshots
 
-PowerShell
-aws --endpoint-url \$env:AWS_ENDPOINT s3api put-bucket-versioning `
-  --bucket corp-confidential-data-lab `
-  --versioning-configuration Status=Enabled
-Server Access Logging (policies/logging.json):
+### Floci Storage Buckets
+![Floci Storage Buckets](screenshots/02-floci-storage-buckets.png)
 
-PowerShell
-aws --endpoint-url \$env:AWS_ENDPOINT s3 mb s3://corp-audit-logs-lab
-aws --endpoint-url \$env:AWS_ENDPOINT s3api put-bucket-logging `
-  --bucket corp-confidential-data-lab `
-  --bucket-logging-status file://policies/logging.json
-4. Verification
-All five controls were verified using aws s3api get-* commands (get-public-access-block, get-bucket-policy, get-bucket-encryption, get-bucket-versioning, and get-bucket-logging).
+### CLI Setup & Hardening Execution
+![CLI Env Setup](screenshots/03-cli-env-setup.png)
+![Block Public Access and Policy](screenshots/04-block-public-access-and-policy.png)
+![Versioning and Audit Bucket](screenshots/05-versioning-and-audit-bucket.png)
 
-Local Emulator Note: Floci persists and returns all S3 security configurations via the AWS API, while its local HTTP gateway (http://localhost:4566) does not enforce bucket policies or Block Public Access on direct browser GET requests. On production AWS S3, the exact same configuration returns 403 Forbidden (AccessDenied).
-
-Evidence & Screenshots
-Floci Storage Buckets
-CLI Setup & Hardening Execution
-Post-Hardening Verification
+### Post-Hardening Verification
+![Verify Block Public Access](screenshots/06-verify-public-access-block.png)
+![Verify Policy, Encryption, and Versioning](screenshots/07-verify-policy-encryption-versioning.png)
+![Verify Server Access Logging](screenshots/08-verify-server-access-logging.png)
